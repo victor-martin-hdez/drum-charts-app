@@ -1,0 +1,54 @@
+# Drum Charts (web app)
+
+Practise drum scores on an iPhone, iPad, Android phone or laptop: the score with a cursor that
+follows the music, built-in drum sounds, loops by section or by bars, speed in bpm, count-in,
+metronome, "% n" repeat counters, a gliding playhead, Go to bar, PDF export, and play-along with a
+real recording. It works offline once installed. No account, no ads; your songs stay on your device.
+
+**Open it:** https://victor-martin-hdez.github.io/drum-charts-app/
+
+## Install it
+
+**iPhone / iPad** (Safari)
+1. Open the link above **in Safari** (not in Chrome or inside WhatsApp's browser).
+2. Tap the **Share** button (square with an arrow) → **Add to Home Screen** (*Añadir a pantalla de
+   inicio*) → **Add**.
+3. Open **Drum Charts** from the home screen. From now on it works without internet.
+
+**Android** (Chrome): open the link → menu ⋮ → **Install app** (or **Add to Home screen**).
+
+**Laptop** (Chrome or Edge): open the link → the install icon in the address bar, or just bookmark it.
+
+## Add your songs
+
+The app plays **MusicXML** files (`.musicxml`), for example the ones made by the drumchart tools.
+1. Put the files somewhere the device can see them: Files / iCloud Drive, Google Drive, a download, or
+   save them from WhatsApp or email to **Files** first.
+2. In the app, tap **Import…** and choose one or more `.musicxml` files.
+3. For **play-along** with a recording, import the song's `.band.ogg`, `.drums.ogg` and `.audio.json`
+   files too (same name as the `.musicxml`).
+
+Songs are kept inside the app on that device. **Remove…** then tapping a song deletes it.
+Importing a file with the same name replaces it.
+
+## Use it
+
+Tap a song. **▶ Play** plays from the cursor; tap a bar (while stopped) to start there, or **Go to**
+and type a bar number. The buttons at the top loop a section; **Loop bars** loops the bars you tap.
+**Written / Full** switches between the chart as written (repeats, "% n" bars) and every bar written
+out. **−/+** change the size; **PDF** saves the score as shown (on iPhone: Share → Print, then pinch out
+on the preview to get a PDF to save or share). **Speed**, **Count-in**, **Tick** (metronome on ♩, ♪
+or ♬), and **Box / Line / Red** (how the playing note is shown) are under the score.
+
+On iPhone, if there is no sound, turn the volume up; with iOS older than 17, the side
+silent switch also mutes the app.
+
+## Updates
+
+New versions arrive by themselves: open the app with internet now and then, and the next start uses
+the new version. Your songs and settings are kept.
+
+## Credits
+
+Score drawing: [OpenSheetMusicDisplay](https://opensheetmusicdisplay.org/) (BSD-3-Clause, see
+`OSMD-LICENSE.txt`). Drum sounds: rendered from the FluidR3_GM soundfont (MIT).

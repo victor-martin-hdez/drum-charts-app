@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Drum Charts</title>
+<link rel="stylesheet" href="app.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Drum Charts">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#ffffff">
+</head>
+<body>
+
+<!-- Song list -->
+<section id="listView" class="view">
+  <header class="bar">
+    <h1>Drum charts</h1>
+    <button id="pickFolder" class="btn">Folder…</button>
+  </header>
+  <p id="folderName" class="muted pad"></p>
+  <ul id="songs"></ul>
+  <div id="emptyHelp" class="pad muted" hidden>
+    <p>No songs yet.</p>
+    <p>Tap <b>Folder…</b> and choose (or create) a folder on your phone, for example
+      <b>Music/Drums</b>. Then copy your <b>.musicxml</b> files into it and come back here.</p>
+  </div>
+</section>
+
+<!-- Player -->
+<section id="playerView" class="view" hidden>
+  <header class="bar">
+    <button id="back" class="icon" aria-label="Back">←</button>
+    <h1 id="songTitle"></h1>
+    <button id="viewBtn" class="btn small" hidden>Written</button>
+    <button id="pdfBtn" class="btn small" aria-label="Save as PDF">PDF</button>
+    <button id="zoomOut" class="icon" aria-label="Smaller">−</button>
+    <button id="zoomIn" class="icon" aria-label="Bigger">+</button>
+  </header>
+  <div id="sections" class="chips"></div>
+  <div id="scoreWrap">
+    <div id="score"></div>
+    <div id="overlay"></div>
+    <div id="playhead" hidden></div>
+    <svg id="marks" xmlns="http://www.w3.org/2000/svg"></svg>
+  </div>
+  <div id="hint" class="hint" hidden></div>
+  <button id="focusPause" class="focus-pause" aria-label="Pause">❚❚</button>
+  <footer class="controls">
+    <div class="row">
+      <button id="play" class="btn primary">▶ Play</button>
+      <button id="toStart" class="btn" aria-label="Back to start of loop">⏮</button>
+      <button id="setLoop" class="btn">Loop bars</button>
+      <button id="clearLoop" class="btn" hidden>✕</button>
+      <button id="gotoBtn" class="btn">Go to</button>
+      <span id="gotoBox" class="goto" hidden><input id="gotoNum" type="text" inputmode="numeric" pattern="[0-9]*" enterkeyhint="done" autocomplete="off" placeholder="bar"><span id="gotoRange" class="muted"></span></span>
+      <span id="loopInfo" class="muted"></span>
+    </div>
+    <div class="row">
+      <label class="grow">Speed <input id="speed" type="range" min="40" max="200" step="1" value="100"></label>
+      <span id="speedOut" class="num">bpm</span>
+    </div>
+    <div class="row">
+      <label class="check"><input id="countIn" type="checkbox" checked> Count-in</label>
+      <span class="check metro"><label class="check"><input id="metroOn" type="checkbox"> Tick</label>
+        <select id="metroSub" aria-label="Tick on"><option value="1">♩</option><option value="2">♪</option><option value="4">♬</option></select></span>
+      <span class="shows">
+        <label class="check"><input id="showBox" type="checkbox" checked> Box</label>
+        <label class="check"><input id="showLine" type="checkbox" checked> Line</label>
+        <label class="check"><input id="showRed" type="checkbox" checked> Red</label>
+      </span>
+    </div>
+    <div id="mixRow" class="row mix" hidden>
+      <label class="check"><input id="useRec" type="checkbox" checked> Recording</label>
+      <span id="mixSliders" class="mix-sliders">
+        <label>Band <input id="mix_band" type="range" min="0" max="100" value="100"></label>
+        <label>Drums <input id="mix_drums" type="range" min="0" max="100" value="100"></label>
+        <label>Chart <input id="mix_chart" type="range" min="0" max="100" value="0"></label>
+      </span>
+    </div>
+  </footer>
+</section>
+
+<div id="loading" class="loading" hidden>Loading…</div>
+
+<script src="opensheetmusicdisplay.min.js"></script>
+<script src="sounds.js"></script>
+<script src="shim.js"></script>
+</body>
+</html>

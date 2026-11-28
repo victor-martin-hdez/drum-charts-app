@@ -1,0 +1,100 @@
+[hidden] { display: none !important; }
+:root {
+  --bg: #f7f6f3; --card: #fff; --ink: #1d1d1f; --muted: #6b6b70; --line: #e2e0db;
+  --accent: #c4471c; --accent-soft: rgba(196, 71, 28, .14); --sel: rgba(46, 170, 90, .17);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; width: 100%; overflow: hidden; background: var(--bg); color: var(--ink);
+  font: 16px/1.4 system-ui, -apple-system, Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+.view { display: flex; flex-direction: column; height: 100%; }
+.view[hidden] { display: none; }
+.bar { display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: var(--card);
+  border-bottom: 1px solid var(--line); }
+.bar h1 { flex: 1; font-size: 18px; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pad { padding: 0 16px; }
+.muted { color: var(--muted); font-size: 14px; }
+button { font: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--line);
+  border-radius: 10px; padding: 8px 12px; }
+button:active { background: var(--accent-soft); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; min-width: 96px; }
+.controls .btn { white-space: nowrap; }
+.btn.on { background: var(--sel); border-color: #2eaa5a; }
+.icon { min-width: 42px; padding: 6px 10px; font-size: 20px; line-height: 1; }
+
+#songs { list-style: none; margin: 0; padding: 0; overflow-y: auto; }
+#songs li { padding: 14px 16px; border-bottom: 1px solid var(--line); background: var(--card); }
+#songs li:active { background: var(--accent-soft); }
+
+.chips { display: flex; gap: 6px; overflow-x: auto; padding: 8px 10px; background: var(--card);
+  border-bottom: 1px solid var(--line); flex-shrink: 0; scrollbar-width: none; }
+.chips::-webkit-scrollbar { display: none; }
+.chips button { flex-shrink: 0; padding: 5px 12px; border-radius: 16px; font-size: 14px; }
+.chips button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+#scoreWrap { position: relative; flex: 1; overflow-y: auto; overflow-x: hidden; background: #fff; scrollbar-gutter: stable; }
+#score { width: 100%; }
+#overlay { position: absolute; left: 0; top: 0; pointer-events: none; }
+/* the gliding line: behind the notes (the score's SVG is transparent), blinking while stopped */
+#score { position: relative; z-index: 2; }
+#marks { z-index: 3; }
+#playhead { position: absolute; left: 0; top: 0; will-change: transform; width: 6px; margin-left: -3px;
+  background: rgba(110, 175, 255, .55); border-radius: 2px; pointer-events: none; z-index: 1; }
+#playhead.idle { animation: blink 1.1s steps(1, end) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+#playhead[hidden] { display: none; }
+#overlay div { position: absolute; background: var(--sel); border-radius: 3px; }
+.hint { padding: 6px 12px; background: #1e6edc; color: #fff; font-size: 14px; text-align: center; }
+
+.controls { background: var(--card); border-top: 1px solid var(--line); padding: 8px 10px
+  calc(8px + env(safe-area-inset-bottom)); }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0; }
+#loopInfo { white-space: nowrap; }
+.grow { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.grow input { flex: 1; min-width: 60px; width: 0; accent-color: var(--accent); }
+/* the speed row: the slider takes what is left, the bpm and Count-in always show in full */
+.controls .num, .controls .check { flex: none; white-space: nowrap; }
+.num { font-variant-numeric: tabular-nums; min-width: 44px; font-size: 14px; }
+.metro select { font-size: 15px; padding: 1px 2px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: inherit; }
+.metro select:disabled { opacity: .4; }
+.goto { display: inline-flex; align-items: center; gap: 4px; }
+.goto input { width: 3.6em; text-align: center; font: inherit; padding: 5px 6px; border: 1px solid var(--line); border-radius: 8px; }
+.shows { margin-left: auto; display: flex; gap: 10px; }
+/* the note box (OSMD's cursor) and the gliding line can each be hidden */
+body.no-box #score img[id^="cursorImg"] { visibility: hidden; }
+body.no-line #playhead { display: none; }
+#score g.playing-note path, #score g.playing-note ellipse, #score g.playing-note text,
+#score g.playing-note rect { fill: #e11d1d; stroke: #e11d1d; }
+.check { font-size: 14px; display: flex; align-items: center; gap: 4px; }
+.loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+  background: rgba(247, 246, 243, .85); font-size: 18px; }
+.loading[hidden], .hint[hidden] { display: none; }
+
+.btn.small { padding: 5px 10px; font-size: 14px; }
+.focus-pause { display: none; }
+body.focus .bar, body.focus #sections, body.focus .controls, body.focus .hint { display: none; }
+body.focus .focus-pause { display: block; position: fixed; right: 16px; bottom: calc(20px + env(safe-area-inset-bottom));
+  width: 64px; height: 64px; border-radius: 32px; border: none; background: rgba(196, 71, 28, .85); color: #fff;
+  font-size: 22px; box-shadow: 0 2px 8px rgba(0, 0, 0, .25); z-index: 5; }
+#marks { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }
+
+/* play-along mixer: three short sliders; dimmed when the recording is off */
+.mix-sliders { flex: 1; min-width: 0; display: flex; gap: 8px; font-size: 13px; }
+.mix-sliders label { flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px; }
+.mix-sliders input { flex: 1; min-width: 30px; width: 0; accent-color: var(--accent); }
+.mix-sliders.off { opacity: .4; pointer-events: none; }
+
+/* PDF: the score as shown (view and size), cut into A4 pages between systems */
+#printArea { display: none; }
+@media print {
+  @page { size: A4; margin: 10mm; }
+  html, body { height: auto !important; overflow: visible !important; background: #fff !important; }
+  body > *:not(#printArea) { display: none !important; }
+  #printArea { display: block !important; }
+  #printArea .page { zoom: var(--pz, 1); break-after: page; overflow: hidden; position: relative; }
+  #printArea .page:last-child { break-after: auto; }
+}
+#printArea .clip { position: relative; overflow: hidden; }
+#printArea .clip svg { position: absolute; left: 0; }
+#printArea .ptitle { font-family: serif; text-align: center; color: #000; }
+#printArea .ptitle b { display: block; }
+#printArea .pfoot { position: absolute; bottom: 0; right: 0; font: 11px sans-serif; color: #666; }
