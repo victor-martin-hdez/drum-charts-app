@@ -43,6 +43,16 @@ or ♬), and **Box / Line / Red** (how the playing note is shown) are under the 
 On iPhone, if there is no sound, turn the volume up; with iOS older than 17, the side
 silent switch also mutes the app.
 
+## Edit a bar
+
+Tap **Edit**, then the bar to change. A grid opens: 16 columns (beats 1 e & a, 2 e & a …) and one row
+per instrument (crash, ride, open and closed hi-hat, toms, snare, kick, hi-hat foot), plus accent rows.
+Tap squares to add or remove hits; the bar above shows the notation as you go, and **▶ Hear** plays it.
+**Save** changes that bar everywhere it is played (also under "% n" repeats). **Original** puts a bar
+back; **Undo all** removes every change to the song. Changes stay on the device, next to the song's
+file. **Share changes** sends them as a small `.edits.json` file to whoever keeps the song's source.
+Bars with triplets, 32nds, flams or ghost notes cannot be edited in the grid.
+
 ## Updates
 
 New versions arrive by themselves: open the app with internet now and then, and the next start uses

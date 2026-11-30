@@ -151,9 +151,14 @@
       'Google Drive, a download…). For play-along, also choose the song\'s <b>.band.ogg</b>, ' +
       '<b>.drums.ogg</b> and <b>.audio.json</b>. Songs stay on this device and work offline.';
 
-    const s = document.createElement('script');
-    s.src = 'app.js';
-    document.body.appendChild(s);
+    for (const src of ['app.js', 'editor.js']) {           // in order, as on the phone
+      await new Promise(ok => {
+        const s = document.createElement('script');
+        s.src = src;
+        s.onload = s.onerror = ok;
+        document.body.appendChild(s);
+      });
+    }
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();

@@ -281,7 +281,7 @@ function showMixer() {
 // ---------------------------------------------------------------- player state
 
 let song = null, songKey = '', songXml = '', osmd = null;
-let written = null, view = store.get('view', 'written');
+let written = null, view = store.get('view', 'written'), openedSong = null;
 let stops = [], stopAt = [], cursorIdx = 0, boxes = [];
 let speed = 1, loop = null, countIn = true;      // loop: {from, to} measure indices, inclusive
 let playing = false, playFrom = 0, startTime = 0, scheduledTo = 0, timer = 0, raf = 0;
@@ -318,7 +318,10 @@ async function openSong(s) {
   $('#loading').hidden = false;
   await new Promise(r => setTimeout(r, 30));
   try {
-    const xml = readSong(s.uri);
+    const raw = readSong(s.uri);
+    // bar edits made in the app (editor.js) are kept apart and laid over the file each time it opens
+    const xml = typeof applyEdits === 'function' ? applyEdits(raw, s.name) : raw;
+    openedSong = { s, raw };
     song = parseSong(xml);
     songXml = xml;
     written = readExtras(xml);

@@ -41,6 +41,12 @@
     <button id="zoomIn" class="icon" aria-label="Bigger">+</button>
   </header>
   <div id="sections" class="chips"></div>
+  <div id="editBar" class="editbar" hidden>
+    <span id="editInfo">Tap a bar to edit it</span>
+    <button id="edShare" class="btn small" hidden>Share changes</button>
+    <button id="edUndoAll" class="btn small" hidden>Undo all</button>
+    <button id="edDone" class="btn small primary">Done</button>
+  </div>
   <div id="scoreWrap">
     <div id="score"></div>
     <div id="overlay"></div>
@@ -57,6 +63,7 @@
       <button id="clearLoop" class="btn" hidden>✕</button>
       <button id="gotoBtn" class="btn">Go to</button>
       <span id="gotoBox" class="goto" hidden><input id="gotoNum" type="text" inputmode="numeric" pattern="[0-9]*" enterkeyhint="done" autocomplete="off" placeholder="bar"><span id="gotoRange" class="muted"></span></span>
+      <button id="editBtn" class="btn">Edit</button>
       <span id="loopInfo" class="muted"></span>
     </div>
     <div class="row">
@@ -84,10 +91,25 @@
   </footer>
 </section>
 
+<div id="editor" class="editor" hidden>
+  <div class="ed-head"><b id="edTitle">Bar</b> <span id="edPlays" class="muted"></span></div>
+  <div id="edPreview" class="ed-preview"></div>
+  <div class="ed-gridwrap"><table id="edGrid" class="ed-grid"></table></div>
+  <div class="ed-foot">
+    <button id="edHear" class="btn">▶ Hear</button>
+    <button id="edClear" class="btn">Clear</button>
+    <button id="edRestore" class="btn" hidden>Original</button>
+    <span class="grow"></span>
+    <button id="edCancel" class="btn">Cancel</button>
+    <button id="edSave" class="btn primary">Save</button>
+  </div>
+</div>
+
 <div id="loading" class="loading" hidden>Loading…</div>
 
 <script src="opensheetmusicdisplay.min.js"></script>
 <script src="sounds.js"></script>
 <script src="shim.js"></script>
+
 </body>
 </html>
