@@ -302,7 +302,7 @@ function applyEdits(xml, name) {
 
 // ---------------------------------------------------------------- edit mode and the editor screen
 
-let editing = false, edBar = null, edGrid = null, edPreview = null;
+let editing = false, edBar = null, edGrid = null, edPreview = null, edMix = {};
 
 const edStore = () => store.get(editKey(openedSong.s.name), { mode: written ? 'written' : 'played', bars: {} });
 const edCount = () => Object.keys(edStore().bars).length;
@@ -316,13 +316,16 @@ function setEditMode(on) {
 }
 
 function updateEditBar() {
-  const n = openedSong ? edCount() : 0;
+  const app = isAppSong();
+  const n = openedSong && !app ? edCount() : 0;
   $('#editInfo').textContent = n ? `Tap a bar to edit it · ${n} bar${n > 1 ? 's' : ''} changed` : 'Tap a bar to edit it';
   $('#edShare').hidden = $('#edUndoAll').hidden = !n;
+  $('#edSong').hidden = $('#edShareSong').hidden = !app;
 }
 
 // the bar on the page -> what the edit is stored under: the written bar (all its plays), or the played bar
 function editTarget(d) {
+  if (isAppSong()) return { key: d, mode: 'app', label: d + 1, plays: 1 };
   if (written) {
     const w = isWritten() ? d : written.map[d];
     if (written.similes[w]) return { problem: 'This is a "% n" bar: edit the bar it repeats.' };
@@ -341,6 +344,7 @@ function playedMeasure(xml, target) {
   return measureToGrid(ms[j], 24, gmMap(doc));
 }
 function currentGrid(target) {
+  if (target.mode === 'app') return tokensToGrid(appGet(openedSong.s.id).bars[target.key]) || emptyGrid();
   const saved = edStore().bars[target.key];
   return saved ? tokensToGrid(saved) : playedMeasure(songXml, target);
 }
@@ -353,15 +357,19 @@ function openEditor(d) {
   if (!g || g.problem) { flashHint(`Bar ${target.label} has ${g ? g.problem : 'notes'} the grid cannot show: change it on the laptop.`); return; }
   edBar = target;
   edGrid = g;
+  const sdoc = new DOMParser().parseFromString(songXml, 'application/xml');
+  edMix = mixOf(sdoc, gmMap(sdoc));
+  $('#edTools').hidden = target.mode !== 'app';
   $('#edTitle').textContent = `Bar ${target.label}`;
   $('#edPlays').textContent = target.plays > 1 ? `Changes all ${target.plays} times it is played` : '';
-  $('#edRestore').hidden = !edStore().bars[target.key];
+  $('#edRestore').hidden = target.mode === 'app' || !edStore().bars[target.key];
   $('#editor').hidden = false;
   drawGrid();
   drawPreview();
 }
 
 function closeEditor() {
+  stopHearing();
   $('#editor').hidden = true;
   edBar = edGrid = null;
 }
@@ -432,28 +440,15 @@ function drawPreview() {
   edPreview.load(xml).then(() => { edPreview.zoom = 0.9; edPreview.render(); }).catch(() => {});
 }
 
-// hear the edited bar twice at the song's speed
-async function hearBar() {
-  await initAudio();
-  const keepRec = useRec;
-  useRec = false;                    // the chart's own sounds at full volume, even in play-along mode
-  const t = gridToTokens(edGrid), q = spq(), t0 = ac.currentTime + 0.1;
-  const mix = mixOf(new DOMParser().parseFromString(songXml, 'application/xml'), gmMap(new DOMParser().parseFromString(songXml, 'application/xml')));
-  for (let rep = 0; rep < 2; rep++) {
-    for (const [mapName, acc] of [['hands', 'accH'], ['feet', 'accK']]) {
-      for (const [s, codes] of edGrid[mapName]) {
-        for (const c of codes) {
-          const vel = 80 * ((mix[c] ?? 100) / 100) * (edGrid[acc].has(s) ? 1.2 : 1);
-          hit(ED.KIT[c][0], Math.min(127, vel), t0 + (rep * 16 + s) * q / 4);
-        }
-      }
-    }
-  }
-  useRec = keepRec;
-  return t;
-}
-
 async function saveEdit() {
+  if (edBar.mode === 'app') {
+    const m = appGet(openedSong.s.id), label = m.bars[edBar.key].label;
+    m.bars[edBar.key] = { ...gridToTokens(edGrid), ...(label ? { label } : {}) };
+    appPut(m);
+    closeEditor();
+    await reloadSong();
+    return;
+  }
   const st = edStore();
   const t = gridToTokens(edGrid);
   const orig = originalGrid(edBar);
@@ -474,7 +469,7 @@ async function restoreBar() {
 }
 
 async function undoAll() {
-  if (!confirm('Undo all the changes made to this song in the app?')) return;
+  if (!await askYes('Undo all', 'Undo all the changes made to this song in the app?', 'Undo all')) return;
   store.set(editKey(openedSong.s.name), { mode: written ? 'written' : 'played', bars: {} });
   await reloadSong();
 }
@@ -484,12 +479,16 @@ async function reloadSong() {
   $('#loading').hidden = false;
   await new Promise(r => setTimeout(r, 30));
   try {
+    if (isAppSong()) openedSong.raw = appSongXml(openedSong.s.id);
     const xml = applyEdits(openedSong.raw, openedSong.s.name);
     song = parseSong(xml);
     songXml = xml;
     written = readExtras(xml);
+    if (loop && loop.to >= song.measures.length) { loop = null; saveSong(); }   // bars were deleted
+    if (playFrom >= song.end) playFrom = 0;
     await loadView();
     showPosition(playFrom);
+    buildSections();
     updateEditBar();
   } finally {
     $('#loading').hidden = true;
@@ -541,7 +540,364 @@ $('#edUndoAll').onclick = undoAll;
 $('#edCancel').onclick = closeEditor;
 $('#edSave').onclick = saveEdit;
 $('#edRestore').onclick = restoreBar;
-$('#edHear').onclick = hearBar;
+$('#edHear').onclick = hearToggle;
+$('#edSong').onclick = songSettings;
+$('#edShareSong').onclick = shareSong;
+$('#newSong').onclick = newSong;
+for (const op of ['before', 'after', 'copy', 'delete', 'label']) $('#edT_' + op).onclick = () => barTool(op);
 $('#edClear').onclick = () => { edGrid = emptyGrid(); drawGrid(); drawPreview(); };
 // leaving the song ends edit mode
 $('#back').addEventListener('click', () => { if (editing) setEditMode(false); closeEditor(); }, true);
+
+// ---------------------------------------------------------------- small dialogs (the app's own: no system prompts)
+// fields: [{id, label, type: 'text'|'number', value, min, max}], buttons: [{id, label, primary, danger}]
+// -> Promise of { button, values }
+function dialog(title, fields, buttons, text) {
+  return new Promise(ok => {
+    const wrap = document.createElement('div');
+    wrap.className = 'dlg-wrap';
+    const box = document.createElement('div');
+    box.className = 'dlg';
+    const h = document.createElement('div');
+    h.className = 'dlg-title';
+    h.textContent = title;
+    box.appendChild(h);
+    if (text) { const p = document.createElement('p'); p.className = 'muted'; p.textContent = text; box.appendChild(p); }
+    const inputs = {};
+    for (const f of fields || []) {
+      const lab = document.createElement('label');
+      lab.className = 'dlg-field';
+      lab.textContent = f.label;
+      const inp = document.createElement('input');
+      inp.type = f.type === 'number' ? 'text' : 'text';
+      if (f.type === 'number') inp.inputMode = 'numeric';
+      inp.value = f.value ?? '';
+      lab.appendChild(inp);
+      box.appendChild(lab);
+      inputs[f.id] = { inp, f };
+    }
+    const row = document.createElement('div');
+    row.className = 'dlg-buttons';
+    const done = button => {
+      const values = {};
+      for (const [id, { inp, f }] of Object.entries(inputs)) {
+        let v = inp.value.trim();
+        if (f.type === 'number') {
+          v = parseInt(v, 10);
+          if (!(v >= (f.min ?? -Infinity) && v <= (f.max ?? Infinity))) {
+            if (button !== 'cancel') { inp.classList.add('bad'); inp.focus(); return; }
+          }
+        }
+        values[id] = v;
+      }
+      wrap.remove();
+      ok({ button, values });
+    };
+    for (const b of buttons) {
+      const btn = document.createElement('button');
+      btn.className = 'btn' + (b.primary ? ' primary' : '') + (b.danger ? ' danger' : '');
+      btn.textContent = b.label;
+      btn.onclick = () => done(b.id);
+      row.appendChild(btn);
+    }
+    box.appendChild(row);
+    wrap.appendChild(box);
+    document.body.appendChild(wrap);
+    const first = Object.values(inputs)[0];
+    if (first) { first.inp.focus(); first.inp.select(); }
+    box.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); done(buttons.find(b => b.primary)?.id || buttons[0].id); } });
+  });
+}
+const askYes = async (title, text, yes) =>
+  (await dialog(title, [], [{ id: 'cancel', label: 'Cancel' }, { id: 'yes', label: yes || 'OK', primary: true, danger: true }], text)).button === 'yes';
+
+// ---------------------------------------------------------------- hear the bar in context, looped
+// The bar before, the edited bar (as it is in the grid now) and the bar after, again and again at the
+// speed of the slider, with count-in and metronome if they are on; the grid shows the column playing.
+let hearing = null;
+
+function gridEvents(g, mix) {
+  const out = [];
+  for (const [mapName, acc] of [['hands', 'accH'], ['feet', 'accK']]) {
+    for (const [s, codes] of g[mapName]) {
+      for (const c of codes) {
+        const vel = 80 * ((mix[c] ?? 100) / 100) * (g[acc].has(s) ? 1.2 : 1);
+        out.push({ t: s / 4, gm: ED.KIT[c][0], vel: Math.min(127, vel) });
+      }
+    }
+  }
+  return out;
+}
+
+function contextPlan() {
+  const j = edBar.mode === 'written' ? written.map.indexOf(edBar.key) : edBar.key;
+  const parts = [];
+  if (j - 1 >= 0) parts.push(j - 1);
+  parts.push('edit');
+  if (j + 1 < song.measures.length) parts.push(j + 1);
+  const evs = [];
+  let off = 0, editAt = 0;
+  for (const p of parts) {
+    if (p === 'edit') {
+      editAt = off;
+      for (const e of gridEvents(edGrid, edMix)) evs.push({ ...e, t: off + e.t });
+      off += 4;
+    } else {
+      const m = song.measures[p];
+      for (const e of song.events) {
+        if (e.t >= m.start - 0.07 && e.t < m.start + m.len - 0.07) evs.push({ gm: e.gm, vel: e.vel, t: off + e.t - m.start });
+      }
+      off += m.len;
+    }
+  }
+  return { evs, len: off, editAt };
+}
+
+async function hearToggle() {
+  if (hearing) { stopHearing(); return; }
+  await initAudio();
+  hearing = { keepRec: useRec, iters: [], timer: 0, raf: 0 };
+  useRec = false;                                  // the chart's own sounds at full volume
+  const q = spq(), t0 = ac.currentTime + 0.15;
+  const lead = countIn ? 4 : 0;
+  for (let k = 0; k < lead; k++) hit(37, 70, t0 + k * q);
+  hearing.next = t0 + lead * q;
+  hearing.timer = setInterval(hearSchedule, 25);
+  hearSchedule();
+  $('#edHear').textContent = '■ Stop';
+  const frame = () => {
+    if (!hearing) return;
+    const now = ac.currentTime;
+    const it = hearing.iters.find(x => now >= x.start && now < x.end);
+    let col = -1;
+    if (it) {
+      const pos = (now - it.start) / it.q - it.editAt;
+      if (pos >= 0 && pos < 4) col = Math.floor(pos * 4);
+    }
+    document.querySelectorAll('#edGrid td.now').forEach(td => td.classList.remove('now'));
+    if (col >= 0) for (const r of $('#edGrid').rows) if (r.cells[col + 1]) r.cells[col + 1].classList.add('now');
+    hearing.raf = requestAnimationFrame(frame);
+  };
+  hearing.raf = requestAnimationFrame(frame);
+}
+
+function hearSchedule() {
+  const now = ac.currentTime;
+  while (hearing && hearing.next < now + 0.4) {
+    const q = spq(), plan = contextPlan(), start = hearing.next;      // grid changes count from the next pass
+    for (const e of plan.evs) hit(e.gm, e.vel, start + e.t * q);
+    if (metro.on) {
+      for (let x = 0; x < plan.len - 1e-9; x += 1 / metro.sub) tick(Math.abs(x - Math.round(x)) < 1e-6, start + x * q);
+    }
+    hearing.iters.push({ start, end: start + plan.len * q, q, editAt: plan.editAt });
+    if (hearing.iters.length > 4) hearing.iters.shift();
+    hearing.next = start + plan.len * q;
+  }
+}
+
+function stopHearing() {
+  if (!hearing) return;
+  clearInterval(hearing.timer);
+  cancelAnimationFrame(hearing.raf);
+  useRec = hearing.keepRec;
+  hearing = null;
+  if (master) {                                    // silence what was already scheduled
+    master.disconnect();
+    master = ac.createGain();
+    master.gain.value = 0.9;
+    master.connect(ac.destination);
+  }
+  document.querySelectorAll('#edGrid td.now').forEach(td => td.classList.remove('now'));
+  $('#edHear').textContent = '▶ Hear';
+}
+
+// ---------------------------------------------------------------- songs made in the app
+// Kept on the device: "mysongs" = [{id, title}], "mysong:<id>" = {id, title, composer, tempo,
+// bars: [{hands, kick, label?}]}. The app builds their MusicXML (written out, like the Full view);
+// "Share song" sends them as a song.json for tools/drumchart.py on the laptop.
+const MIX_DEFAULT = { K: 130, H: 60, O: 60 };     // as tools/mix.json
+const xmlEsc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+const appList = () => store.get('mysongs', []);
+const appGet = id => store.get('mysong:' + id, null);
+function appPut(m) {
+  store.set('mysong:' + m.id, m);
+  const list = appList().filter(x => x.id !== m.id);
+  list.push({ id: m.id, title: m.title });
+  list.sort((a, b) => a.title.localeCompare(b.title));
+  store.set('mysongs', list);
+}
+function appDelete(id) {
+  try { localStorage.removeItem('mysong:' + id); } catch (e) { /* ignore */ }
+  store.set('mysongs', appList().filter(x => x.id !== id));
+}
+function appSongs() {
+  return appList().map(x => ({ name: 'app:' + x.id, uri: 'app:' + x.id, app: true, id: x.id, label: '✎ ' + x.title }));
+}
+const isAppSong = () => !!(openedSong && openedSong.s.app);
+
+function songModelXml(m) {
+  const kit = Object.entries(ED.KIT);
+  const inst = kit.map(([c, v]) => `<score-instrument id="P1-I${v[0]}"><instrument-name>${c}</instrument-name></score-instrument>`).join('');
+  const midi = kit.map(([, v]) => `<midi-instrument id="P1-I${v[0]}"><midi-channel>10</midi-channel><midi-program>1</midi-program>` +
+    `<midi-unpitched>${v[0] + 1}</midi-unpitched></midi-instrument>`).join('');
+  const dir = inner => `<direction placement="above"><direction-type>${inner}</direction-type></direction>`;
+  const measures = m.bars.map((b, i) => {
+    let x = `<measure number="${i + 1}">`;
+    if (i === 0) {
+      x += '<attributes><divisions>24</divisions><key><fifths>0</fifths></key><time><beats>4</beats><beat-type>4</beat-type></time>' +
+        '<clef><sign>percussion</sign></clef></attributes>';
+      x += `<direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>${m.tempo}</per-minute>` +
+        `</metronome></direction-type><sound tempo="${m.tempo}"/></direction>`;
+    }
+    if (b.label) x += dir(`<rehearsal enclosure="rectangle">${xmlEsc(b.label)}</rehearsal>`);
+    x += tokensToXml(b, MIX_DEFAULT, true);
+    if (i === m.bars.length - 1) x += '<barline location="right"><bar-style>light-heavy</bar-style></barline>';
+    return x + '</measure>';
+  }).join('');
+  return '<?xml version="1.0" encoding="UTF-8"?><score-partwise version="4.0">' +
+    `<work><work-title>${xmlEsc(m.title)}</work-title></work>` +
+    `<identification><creator type="composer">${xmlEsc(m.composer || '')}</creator></identification>` +
+    `<part-list><score-part id="P1"><part-name>Drums</part-name>${inst}${midi}</score-part></part-list>` +
+    `<part id="P1">${measures}</part></score-partwise>`;
+}
+
+function appSongXml(id) {
+  const m = appGet(id);
+  return m ? songModelXml(m) : '';
+}
+
+const EMPTY_BAR = () => ({ hands: 'r1', kick: '' });
+
+async function newSong() {
+  const r = await dialog('New song', [
+    { id: 'title', label: 'Title', value: 'New song' },
+    { id: 'tempo', label: 'Tempo (bpm)', type: 'number', value: 100, min: 30, max: 300 },
+    { id: 'bars', label: 'Bars to start with', type: 'number', value: 8, min: 1, max: 400 },
+  ], [{ id: 'cancel', label: 'Cancel' }, { id: 'ok', label: 'Create', primary: true }]);
+  if (r.button !== 'ok') return;
+  const m = { id: Date.now().toString(36), title: r.values.title || 'New song', composer: '', tempo: r.values.tempo,
+    bars: Array.from({ length: r.values.bars }, EMPTY_BAR) };
+  m.bars[0].label = 'A';
+  appPut(m);
+  showList();
+  await openSong(appSongs().find(s => s.id === m.id));
+  setEditMode(true);
+}
+
+// song.json for tools/drumchart.py: one bar name per different bar, runs of 3 or more equal bars as
+// "% n" (n more compases), a section at every label
+function songJson(m) {
+  const names = new Map(), bars = {};
+  const nameOf = b => {
+    const key = (b.hands || 'r1') + '|' + (b.kick || '');
+    if (!names.has(key)) {
+      const n = 'b' + (names.size + 1);
+      names.set(key, n);
+      bars[n] = b.kick ? { hands: b.hands || 'r1', kick: b.kick } : { hands: b.hands || 'r1' };
+    }
+    return names.get(key);
+  };
+  const sections = [];
+  let cur = null;
+  m.bars.forEach((b, i) => {
+    if (!cur || b.label) {
+      cur = { id: 's' + (sections.length + 1), items: [] };
+      if (b.label) cur.label = b.label;
+      sections.push(cur);
+    }
+    cur.items.push(nameOf(b));
+  });
+  for (const s of sections) {                       // compress runs: a a a a -> a, % 3
+    const out = [];
+    for (let i = 0; i < s.items.length;) {
+      let r = 1;
+      while (i + r < s.items.length && s.items[i + r] === s.items[i]) r++;
+      if (r >= 3) { out.push(s.items[i], { simile: r - 1 }); } else for (let k = 0; k < r; k++) out.push(s.items[i]);
+      i += r;
+    }
+    s.items = out;
+  }
+  return { title: m.title, composer: m.composer || '', tempo: m.tempo, time: '4/4', bars, sections };
+}
+
+function shareText(fname, text) {
+  if (native && native.shareFile) { native.shareFile(fname, text); return; }
+  const file = typeof File === 'function' ? new File([text], fname, { type: 'application/json' }) : null;
+  if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+    navigator.share({ files: [file], title: fname }).catch(() => {});
+    return;
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+  a.download = fname;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+
+function shareSong() {
+  const m = appGet(openedSong.s.id);
+  const slug = (m.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'song');
+  shareText(slug + '.song.json', JSON.stringify(songJson(m), null, 2) + '\n');
+}
+
+async function songSettings() {
+  const m = appGet(openedSong.s.id);
+  const r = await dialog('Song', [
+    { id: 'title', label: 'Title', value: m.title },
+    { id: 'composer', label: 'Composer / band', value: m.composer || '' },
+    { id: 'tempo', label: 'Tempo (bpm)', type: 'number', value: m.tempo, min: 30, max: 300 },
+  ], [{ id: 'delete', label: 'Delete song', danger: true }, { id: 'cancel', label: 'Cancel' }, { id: 'ok', label: 'Save', primary: true }]);
+  if (r.button === 'delete') {
+    if (!await askYes('Delete song', `Delete "${m.title}" from this device? It cannot be undone.`, 'Delete')) return;
+    appDelete(m.id);
+    setEditMode(false);
+    showList();
+    return;
+  }
+  if (r.button !== 'ok') return;
+  const tempoChanged = r.values.tempo !== m.tempo;
+  Object.assign(m, { title: r.values.title || m.title, composer: r.values.composer, tempo: r.values.tempo });
+  appPut(m);
+  $('#songTitle').textContent = m.title;
+  await reloadSong();
+  if (tempoChanged) setBpm(m.tempo);
+}
+
+// bar tools (songs made in the app): the grid as it is now is kept first
+async function barTool(op) {
+  const m = appGet(openedSong.s.id), i = edBar.key;
+  const label = m.bars[i].label;
+  m.bars[i] = { ...gridToTokens(edGrid), ...(label ? { label } : {}) };
+  let open = i;
+  if (op === 'before') { m.bars.splice(i, 0, EMPTY_BAR()); open = i; if (label) { m.bars[i].label = label; delete m.bars[i + 1].label; } }
+  else if (op === 'after') { m.bars.splice(i + 1, 0, EMPTY_BAR()); open = i + 1; }
+  else if (op === 'copy') {
+    const r = await dialog('Copy this bar', [{ id: 'n', label: 'How many copies after it', type: 'number', value: 3, min: 1, max: 200 }],
+      [{ id: 'cancel', label: 'Cancel' }, { id: 'ok', label: 'Copy', primary: true }]);
+    if (r.button !== 'ok') return;
+    const copy = { hands: m.bars[i].hands, kick: m.bars[i].kick };
+    m.bars.splice(i + 1, 0, ...Array.from({ length: r.values.n }, () => ({ ...copy })));
+    open = -1;
+  } else if (op === 'delete') {
+    if (m.bars.length === 1) { flashHint('A song needs at least one bar.'); return; }
+    if (!await askYes('Delete bar', `Delete bar ${i + 1}?`, 'Delete')) return;
+    m.bars.splice(i, 1);
+    if (label && m.bars[i] && !m.bars[i].label) m.bars[i].label = label;
+    open = -1;
+  } else if (op === 'label') {
+    const r = await dialog('Section starting here', [{ id: 'label', label: 'Name (e.g. Intro, A, Chorus); empty: none', value: label || '' }],
+      [{ id: 'cancel', label: 'Cancel' }, { id: 'ok', label: 'OK', primary: true }]);
+    if (r.button !== 'ok') return;
+    if (r.values.label) m.bars[i].label = r.values.label; else delete m.bars[i].label;
+  }
+  appPut(m);
+  stopHearing();
+  closeEditor();
+  await reloadSong();
+  if (open >= 0) openEditor(open);
+}
+
+// app.js drew the song list before this file was loaded: draw it again with the songs made in the app
+if (!$('#listView').hidden) showList();

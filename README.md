@@ -47,11 +47,22 @@ silent switch also mutes the app.
 
 Tap **Edit**, then the bar to change. A grid opens: 16 columns (beats 1 e & a, 2 e & a …) and one row
 per instrument (crash, ride, open and closed hi-hat, toms, snare, kick, hi-hat foot), plus accent rows.
-Tap squares to add or remove hits; the bar above shows the notation as you go, and **▶ Hear** plays it.
+Tap squares to add or remove hits; the bar above shows the notation as you go. **▶ Hear** loops the bar
+before, this bar and the bar after (with count-in and Tick if they are on) until **■ Stop**; changes are heard
+on the next pass, and the column playing is outlined.
 **Save** changes that bar everywhere it is played (also under "% n" repeats). **Original** puts a bar
 back; **Undo all** removes every change to the song. Changes stay on the device, next to the song's
 file. **Share changes** sends them as a small `.edits.json` file to whoever keeps the song's source.
 Bars with triplets, 32nds, flams or ghost notes cannot be edited in the grid.
+
+## Make a new song
+
+Tap **+ New** in the song list: title, tempo and how many bars. The song opens in edit mode with empty
+bars: tap a bar, fill the grid, **Save**. Under the grid, **Bar:** tools add a bar **before** or **after**,
+**Copy ×N** repeats the bar N times after it (for grooves), **Section…** names a section starting at that
+bar (it becomes a button to loop it), **Delete** removes the bar. **Song…** (in the yellow edit strip)
+changes the title, composer and tempo, or deletes the song. New songs are marked ✎ in the list and stay
+on the device. **Share song** sends it as a `song.json` for the drumchart tools (engraved PDF, audio).
 
 ## Updates
 

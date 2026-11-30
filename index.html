@@ -19,6 +19,7 @@
 <section id="listView" class="view">
   <header class="bar">
     <h1>Drum charts</h1>
+    <button id="newSong" class="btn">+ New</button>
     <button id="pickFolder" class="btn">Folder…</button>
   </header>
   <p id="folderName" class="muted pad"></p>
@@ -45,6 +46,8 @@
     <span id="editInfo">Tap a bar to edit it</span>
     <button id="edShare" class="btn small" hidden>Share changes</button>
     <button id="edUndoAll" class="btn small" hidden>Undo all</button>
+    <button id="edSong" class="btn small" hidden>Song…</button>
+    <button id="edShareSong" class="btn small" hidden>Share song</button>
     <button id="edDone" class="btn small primary">Done</button>
   </div>
   <div id="scoreWrap">
@@ -95,6 +98,14 @@
   <div class="ed-head"><b id="edTitle">Bar</b> <span id="edPlays" class="muted"></span></div>
   <div id="edPreview" class="ed-preview"></div>
   <div class="ed-gridwrap"><table id="edGrid" class="ed-grid"></table></div>
+  <div id="edTools" class="ed-foot ed-tools" hidden>
+    <span class="muted">Bar:</span>
+    <button id="edT_before" class="btn small">＋ Before</button>
+    <button id="edT_after" class="btn small">＋ After</button>
+    <button id="edT_copy" class="btn small">Copy ×N</button>
+    <button id="edT_label" class="btn small">Section…</button>
+    <button id="edT_delete" class="btn small">Delete</button>
+  </div>
   <div class="ed-foot">
     <button id="edHear" class="btn">▶ Hear</button>
     <button id="edClear" class="btn">Clear</button>

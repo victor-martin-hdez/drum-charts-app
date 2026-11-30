@@ -37,6 +37,7 @@ function builtinSongs() {
 }
 
 function readSong(uri) {
+  if (uri.startsWith('app:')) return appSongXml(uri.slice(4));          // made in the app (editor.js)
   if (uri.startsWith('builtin:')) return readAsset('songs/' + uri.slice(8));
   if (native) return native.readFile(uri);
   return (window.DEV_SONGS || []).find(s => s.name === uri).xml;
@@ -50,11 +51,12 @@ function showList() {
   $('#folderName').textContent = folder ? 'Folder: ' + folder : 'No folder chosen yet.';
   const songs = folder ? listSongs() : [];
   for (const b of builtinSongs()) if (!songs.some(s => s.name === b.name)) songs.push(b);
+  if (typeof appSongs === 'function') songs.unshift(...appSongs());     // songs made in the app first
   const ul = $('#songs');
   ul.innerHTML = '';
   songs.forEach(s => {
     const li = document.createElement('li');
-    li.textContent = s.name.replace(/\.(musicxml|xml)$/i, '');
+    li.textContent = s.label || s.name.replace(/\.(musicxml|xml)$/i, '');
     li.onclick = () => openSong(s);
     ul.appendChild(li);
   });
@@ -233,7 +235,7 @@ function closeRec() {
 // Looks for the recording files next to the song; they must match this chart's bars.
 function loadRec(s) {
   closeRec();
-  if (!native || !native.sibling || s.builtin) return '';
+  if (!native || !native.sibling || s.builtin || s.app) return '';
   const base = s.name.replace(/\.(musicxml|xml)$/i, '');
   const j = native.sibling(s.uri, base + '.audio.json');
   if (!j) return '';
