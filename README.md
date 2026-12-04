@@ -47,7 +47,9 @@ silent switch also mutes the app.
 
 Tap **Edit**, then the bar to change. A grid opens: 16 columns (beats 1 e & a, 2 e & a …) and one row
 per instrument (crash, ride, open and closed hi-hat, toms, snare, kick, hi-hat foot), plus accent rows.
-Tap squares to add or remove hits; the bar above shows the notation as you go. **▶ Hear** loops the bar
+Tap squares to add or remove hits; the bar above shows the notation as you go. For an **accent**, tap the
+column's square in the yellow **Accent >** row (the kick has its own **Kick accent >** row): accented hits
+show a **>**. **▶ Hear** loops the bar
 before, this bar and the bar after (with count-in and Tick if they are on) until **■ Stop**; changes are heard
 on the next pass, and the column playing is outlined.
 **Save** changes that bar everywhere it is played (also under "% n" repeats). **Original** puts a bar
@@ -63,6 +65,11 @@ bars: tap a bar, fill the grid, **Save**. Under the grid, **Bar:** tools add a b
 bar (it becomes a button to loop it), **Delete** removes the bar. **Song…** (in the yellow edit strip)
 changes the title, composer and tempo, or deletes the song. New songs are marked ✎ in the list and stay
 on the device. **Share song** sends it as a `song.json` for the drumchart tools (engraved PDF, audio).
+
+## Language
+
+The app speaks English, Spanish, Catalan, French, Italian and German: choose at the bottom of the song
+list (**Language**). The first time, it uses the device's language when there is one for it.
 
 ## Updates
 

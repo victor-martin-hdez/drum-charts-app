@@ -26,9 +26,10 @@
   <ul id="songs"></ul>
   <div id="emptyHelp" class="pad muted" hidden>
     <p>No songs yet.</p>
-    <p>Tap <b>Folder…</b> and choose (or create) a folder on your phone, for example
+    <p data-i18n-html>Tap <b>Folder…</b> and choose (or create) a folder on your phone, for example
       <b>Music/Drums</b>. Then copy your <b>.musicxml</b> files into it and come back here.</p>
   </div>
+  <p class="pad muted lang"><label>Language <select id="langSel" aria-label="Language"></select></label></p>
 </section>
 
 <!-- Player -->
@@ -120,6 +121,14 @@
 
 <script src="opensheetmusicdisplay.min.js"></script>
 <script src="sounds.js"></script>
+<script src="i18n.js"></script>
+<script src="locales/en.js"></script>
+<script src="locales/es.js"></script>
+<script src="locales/ca.js"></script>
+<script src="locales/fr.js"></script>
+<script src="locales/it.js"></script>
+<script src="locales/de.js"></script>
+<script>startLanguages();</script>
 <script src="shim.js"></script>
 
 </body>

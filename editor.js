@@ -16,7 +16,7 @@ const ED = (() => {
     C: [49, 'A', 5, 'circle-x'], T: [50, 'E', 5, null], M: [47, 'D', 5, null], F: [43, 'A', 4, null],
   };
   const ROWS = [['C', 'Crash'], ['R', 'Ride'], ['B', 'Bell'], ['O', 'Open HH'], ['H', 'Hi-hat'], ['T', 'Tom 1'],
-    ['M', 'Tom 2'], ['S', 'Snare'], ['X', 'Stick'], ['F', 'Floor'], ['K', 'Kick'], ['P', 'HH foot']];
+    ['M', 'Tom 2'], ['S', 'Snare'], ['X', 'Stick'], ['F', 'Floor'], ['K', 'Kick'], ['P', 'HH foot']];   // t() when drawn
   const FEET = new Set(['K', 'P']);
   const ORDER = 'CRBOHTMXSFKP';                     // order of codes inside a chord token
   const CODE_OF_GM = Object.fromEntries(Object.entries(KIT).map(([c, v]) => [v[0], c]));
@@ -103,20 +103,20 @@ function measureToGrid(m, divisions, gmById) {
     if (tag === 'backup') { pos -= +el.querySelector('duration').textContent; continue; }
     if (tag === 'forward') { pos += +el.querySelector('duration').textContent; continue; }
     if (tag !== 'note') continue;
-    if (el.querySelector('grace')) return { problem: 'flams' };
-    if (el.querySelector('time-modification')) return { problem: 'triplets' };
-    if (el.querySelector('tremolo')) return { problem: 'buzz rolls' };
-    if (el.querySelector('notehead[parentheses="yes"]')) return { problem: 'ghost notes' };
+    if (el.querySelector('grace')) return { problem: t('flams') };
+    if (el.querySelector('time-modification')) return { problem: t('triplets') };
+    if (el.querySelector('tremolo')) return { problem: t('buzz rolls') };
+    if (el.querySelector('notehead[parentheses="yes"]')) return { problem: t('ghost notes') };
     const chord = !!el.querySelector('chord');
     const start = chord ? lastStart : pos;
     const dEl = el.querySelector('duration');
     const dur = dEl ? +dEl.textContent : 0;
     if (!el.querySelector('rest')) {
       const slot = start / slotLen;
-      if (slot !== Math.floor(slot) || slot < 0 || slot >= 16) return { problem: 'notes finer than 16ths' };
+      if (slot !== Math.floor(slot) || slot < 0 || slot >= 16) return { problem: t('notes finer than 16ths') };
       const inst = el.querySelector('instrument');
       const code = ED.CODE_OF_GM[gmById[inst && inst.getAttribute('id')]];
-      if (!code) return { problem: 'an instrument the editor does not know' };
+      if (!code) return { problem: t('an instrument the editor does not know') };
       const feet = ED.FEET.has(code);
       const map = feet ? g.feet : g.hands;
       if (!map.has(slot)) map.set(slot, new Set());
@@ -318,7 +318,7 @@ function setEditMode(on) {
 function updateEditBar() {
   const app = isAppSong();
   const n = openedSong && !app ? edCount() : 0;
-  $('#editInfo').textContent = n ? `Tap a bar to edit it · ${n} bar${n > 1 ? 's' : ''} changed` : 'Tap a bar to edit it';
+  $('#editInfo').textContent = t('Tap a bar to edit it') + (n ? ' · ' + (n > 1 ? t('{n} bars changed', { n }) : t('1 bar changed')) : '');
   $('#edShare').hidden = $('#edUndoAll').hidden = !n;
   $('#edSong').hidden = $('#edShareSong').hidden = !app;
 }
@@ -328,7 +328,7 @@ function editTarget(d) {
   if (isAppSong()) return { key: d, mode: 'app', label: d + 1, plays: 1 };
   if (written) {
     const w = isWritten() ? d : written.map[d];
-    if (written.similes[w]) return { problem: 'This is a "% n" bar: edit the bar it repeats.' };
+    if (written.similes[w]) return { problem: t('This is a "% n" bar: edit the bar it repeats.') };
     const plays = written.map.filter(x => x === w).length;
     return { key: w, mode: 'written', label: w + 1, plays };
   }
@@ -354,14 +354,14 @@ function openEditor(d) {
   const target = editTarget(d);
   if (target.problem) { flashHint(target.problem); return; }
   const g = currentGrid(target);
-  if (!g || g.problem) { flashHint(`Bar ${target.label} has ${g ? g.problem : 'notes'} the grid cannot show: change it on the laptop.`); return; }
+  if (!g || g.problem) { flashHint(t('Bar {n} cannot be shown in the grid ({what}): change it on the laptop.', { n: target.label, what: t(g ? g.problem : 'notes') })); return; }
   edBar = target;
   edGrid = g;
   const sdoc = new DOMParser().parseFromString(songXml, 'application/xml');
   edMix = mixOf(sdoc, gmMap(sdoc));
   $('#edTools').hidden = target.mode !== 'app';
-  $('#edTitle').textContent = `Bar ${target.label}`;
-  $('#edPlays').textContent = target.plays > 1 ? `Changes all ${target.plays} times it is played` : '';
+  $('#edTitle').textContent = t('Bar {n}', { n: target.label });
+  $('#edPlays').textContent = target.plays > 1 ? t('Changes all {n} times it is played', { n: target.plays }) : '';
   $('#edRestore').hidden = target.mode === 'app' || !edStore().bars[target.key];
   $('#editor').hidden = false;
   drawGrid();
@@ -381,7 +381,7 @@ function drawGrid() {
     const tr = document.createElement('tr');
     tr.className = cls || '';
     const th = document.createElement('th');
-    th.textContent = label;
+    th.textContent = label ? t(label) : '';
     tr.appendChild(th);
     for (let s = 0; s < 16; s++) {
       const td = document.createElement('td');
@@ -392,15 +392,25 @@ function drawGrid() {
     tbl.appendChild(tr);
   };
   row('', 'count', (td, s) => { td.textContent = s % 4 === 0 ? s / 4 + 1 : ['', 'e', '&', 'a'][s % 4]; });
-  row('Accent >', 'acc', (td, s) => cell(td, edGrid.accH.has(s), () => toggleSet(edGrid.accH, s)));
+  // accents: tap the column's square in the Accent row (a column with only the kick: the kick's accent)
+  row('Accent >', 'acc', (td, s) => cell(td, edGrid.accH.has(s), () => {
+    if (edGrid.hands.has(s)) toggleSet(edGrid.accH, s);
+    else if (edGrid.feet.has(s)) toggleSet(edGrid.accK, s);
+    else flashHint(t('Put a note in this column first, then tap its accent.'));
+  }, '>'));
   for (const [code, label] of ED.ROWS) {
     const feet = ED.FEET.has(code);
     if (code === 'K') {
-      row('Kick >', 'acc', (td, s) => cell(td, edGrid.accK.has(s), () => toggleSet(edGrid.accK, s)));
+      row('Kick accent >', 'acc', (td, s) => cell(td, edGrid.accK.has(s), () => {
+        if (edGrid.feet.has(s)) toggleSet(edGrid.accK, s);
+        else flashHint(t('Put a kick in this column first, then tap its accent.'));
+      }, '>'));
     }
     row(label, feet ? 'feet' : '', (td, s) => {
       const map = feet ? edGrid.feet : edGrid.hands;
-      cell(td, map.has(s) && map.get(s).has(code), () => {
+      const on = map.has(s) && map.get(s).has(code);
+      if (on && (feet ? edGrid.accK : edGrid.accH).has(s)) td.textContent = '>';   // accented hit
+      cell(td, on, () => {
         if (!map.has(s)) map.set(s, new Set());
         const set = map.get(s);
         if (set.has(code)) set.delete(code); else {
@@ -414,8 +424,9 @@ function drawGrid() {
   }
 }
 
-function cell(td, on, toggle) {
+function cell(td, on, toggle, mark) {
   td.classList.toggle('on', on);
+  if (on && mark) td.textContent = mark;
   td.onclick = () => { toggle(); drawGrid(); drawPreview(); };
 }
 function toggleSet(set, s) { if (set.has(s)) set.delete(s); else set.add(s); }
@@ -469,7 +480,7 @@ async function restoreBar() {
 }
 
 async function undoAll() {
-  if (!await askYes('Undo all', 'Undo all the changes made to this song in the app?', 'Undo all')) return;
+  if (!await askYes(t('Undo all'), t('Undo all the changes made to this song in the app?'), t('Undo all'))) return;
   store.set(editKey(openedSong.s.name), { mode: written ? 'written' : 'played', bars: {} });
   await reloadSong();
 }
@@ -609,7 +620,7 @@ function dialog(title, fields, buttons, text) {
   });
 }
 const askYes = async (title, text, yes) =>
-  (await dialog(title, [], [{ id: 'cancel', label: 'Cancel' }, { id: 'yes', label: yes || 'OK', primary: true, danger: true }], text)).button === 'yes';
+  (await dialog(title, [], [{ id: 'cancel', label: t('Cancel') }, { id: 'yes', label: yes || t('OK'), primary: true, danger: true }], text)).button === 'yes';
 
 // ---------------------------------------------------------------- hear the bar in context, looped
 // The bar before, the edited bar (as it is in the grid now) and the bar after, again and again at the
@@ -664,7 +675,7 @@ async function hearToggle() {
   hearing.next = t0 + lead * q;
   hearing.timer = setInterval(hearSchedule, 25);
   hearSchedule();
-  $('#edHear').textContent = '■ Stop';
+  $('#edHear').textContent = t('■ Stop');
   const frame = () => {
     if (!hearing) return;
     const now = ac.currentTime;
@@ -708,7 +719,7 @@ function stopHearing() {
     master.connect(ac.destination);
   }
   document.querySelectorAll('#edGrid td.now').forEach(td => td.classList.remove('now'));
-  $('#edHear').textContent = '▶ Hear';
+  $('#edHear').textContent = t('▶ Hear');
 }
 
 // ---------------------------------------------------------------- songs made in the app
@@ -770,13 +781,13 @@ function appSongXml(id) {
 const EMPTY_BAR = () => ({ hands: 'r1', kick: '' });
 
 async function newSong() {
-  const r = await dialog('New song', [
-    { id: 'title', label: 'Title', value: 'New song' },
-    { id: 'tempo', label: 'Tempo (bpm)', type: 'number', value: 100, min: 30, max: 300 },
-    { id: 'bars', label: 'Bars to start with', type: 'number', value: 8, min: 1, max: 400 },
-  ], [{ id: 'cancel', label: 'Cancel' }, { id: 'ok', label: 'Create', primary: true }]);
+  const r = await dialog(t('New song'), [
+    { id: 'title', label: t('Title'), value: t('New song') },
+    { id: 'tempo', label: t('Tempo (bpm)'), type: 'number', value: 100, min: 30, max: 300 },
+    { id: 'bars', label: t('Bars to start with'), type: 'number', value: 8, min: 1, max: 400 },
+  ], [{ id: 'cancel', label: t('Cancel') }, { id: 'ok', label: t('Create'), primary: true }]);
   if (r.button !== 'ok') return;
-  const m = { id: Date.now().toString(36), title: r.values.title || 'New song', composer: '', tempo: r.values.tempo,
+  const m = { id: Date.now().toString(36), title: r.values.title || t('New song'), composer: '', tempo: r.values.tempo,
     bars: Array.from({ length: r.values.bars }, EMPTY_BAR) };
   m.bars[0].label = 'A';
   appPut(m);
@@ -844,13 +855,13 @@ function shareSong() {
 
 async function songSettings() {
   const m = appGet(openedSong.s.id);
-  const r = await dialog('Song', [
-    { id: 'title', label: 'Title', value: m.title },
-    { id: 'composer', label: 'Composer / band', value: m.composer || '' },
-    { id: 'tempo', label: 'Tempo (bpm)', type: 'number', value: m.tempo, min: 30, max: 300 },
-  ], [{ id: 'delete', label: 'Delete song', danger: true }, { id: 'cancel', label: 'Cancel' }, { id: 'ok', label: 'Save', primary: true }]);
+  const r = await dialog(t('Song'), [
+    { id: 'title', label: t('Title'), value: m.title },
+    { id: 'composer', label: t('Composer / band'), value: m.composer || '' },
+    { id: 'tempo', label: t('Tempo (bpm)'), type: 'number', value: m.tempo, min: 30, max: 300 },
+  ], [{ id: 'delete', label: t('Delete song'), danger: true }, { id: 'cancel', label: t('Cancel') }, { id: 'ok', label: t('Save'), primary: true }]);
   if (r.button === 'delete') {
-    if (!await askYes('Delete song', `Delete "${m.title}" from this device? It cannot be undone.`, 'Delete')) return;
+    if (!await askYes(t('Delete song'), t('Delete "{title}" from this device? It cannot be undone.', { title: m.title }), t('Delete'))) return;
     appDelete(m.id);
     setEditMode(false);
     showList();
@@ -874,21 +885,21 @@ async function barTool(op) {
   if (op === 'before') { m.bars.splice(i, 0, EMPTY_BAR()); open = i; if (label) { m.bars[i].label = label; delete m.bars[i + 1].label; } }
   else if (op === 'after') { m.bars.splice(i + 1, 0, EMPTY_BAR()); open = i + 1; }
   else if (op === 'copy') {
-    const r = await dialog('Copy this bar', [{ id: 'n', label: 'How many copies after it', type: 'number', value: 3, min: 1, max: 200 }],
-      [{ id: 'cancel', label: 'Cancel' }, { id: 'ok', label: 'Copy', primary: true }]);
+    const r = await dialog(t('Copy this bar'), [{ id: 'n', label: t('How many copies after it'), type: 'number', value: 3, min: 1, max: 200 }],
+      [{ id: 'cancel', label: t('Cancel') }, { id: 'ok', label: t('Copy'), primary: true }]);
     if (r.button !== 'ok') return;
     const copy = { hands: m.bars[i].hands, kick: m.bars[i].kick };
     m.bars.splice(i + 1, 0, ...Array.from({ length: r.values.n }, () => ({ ...copy })));
     open = -1;
   } else if (op === 'delete') {
-    if (m.bars.length === 1) { flashHint('A song needs at least one bar.'); return; }
-    if (!await askYes('Delete bar', `Delete bar ${i + 1}?`, 'Delete')) return;
+    if (m.bars.length === 1) { flashHint(t('A song needs at least one bar.')); return; }
+    if (!await askYes(t('Delete bar'), t('Delete bar {n}?', { n: i + 1 }), t('Delete'))) return;
     m.bars.splice(i, 1);
     if (label && m.bars[i] && !m.bars[i].label) m.bars[i].label = label;
     open = -1;
   } else if (op === 'label') {
-    const r = await dialog('Section starting here', [{ id: 'label', label: 'Name (e.g. Intro, A, Chorus); empty: none', value: label || '' }],
-      [{ id: 'cancel', label: 'Cancel' }, { id: 'ok', label: 'OK', primary: true }]);
+    const r = await dialog(t('Section starting here'), [{ id: 'label', label: t('Name (e.g. Intro, A, Chorus); empty: none'), value: label || '' }],
+      [{ id: 'cancel', label: t('Cancel') }, { id: 'ok', label: t('OK'), primary: true }]);
     if (r.button !== 'ok') return;
     if (r.values.label) m.bars[i].label = r.values.label; else delete m.bars[i].label;
   }

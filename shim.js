@@ -9,6 +9,9 @@
   const files = new Map();              // name -> string (xml, json) or ArrayBuffer (ogg)
   const isText = n => /\.(musicxml|xml|json)$/i.test(n);
   const isSong = n => /\.(musicxml|xml)$/i.test(n);
+  const WEB_HELP = 'No songs yet. Tap <b>Import…</b> and choose your <b>.musicxml</b> files (from Files, iCloud Drive, ' +
+    'Google Drive, a download…). For play-along, also choose the song\'s <b>.band.ogg</b>, ' +
+    '<b>.drums.ogg</b> and <b>.audio.json</b>. Songs stay on this device and work offline.';
   const wanted = n => /\.(musicxml|xml|json|ogg)$/i.test(n);
 
   function openDb() {
@@ -66,7 +69,7 @@
         added++;
       }
       if (window.onFolderPicked) window.onFolderPicked();
-      if (skipped && !added) alert('Choose .musicxml files (and, for play-along, their .band.ogg, .drums.ogg and .audio.json).');
+      if (skipped && !added) alert(t('Choose .musicxml files (and, for play-along, their .band.ogg, .drums.ogg and .audio.json).'));
     };
     input.click();
   }
@@ -79,7 +82,7 @@
   }
   async function removeSong(name) {
     const base = name.replace(/\.(musicxml|xml)$/i, '');
-    if (!confirm(`Remove "${base}" from this device?`)) return;
+    if (!confirm(t('Remove "{name}" from this device?', { name: base }))) return;
     for (const n of [name, base + '.audio.json', base + '.band.ogg', base + '.drums.ogg']) {
       if (files.has(n)) { files.delete(n); await del(n); }
     }
@@ -96,7 +99,7 @@
   }
 
   window.Android = {
-    getFolderName: () => 'this device',
+    getFolderName: () => t('this device'),
     listSongs: () => JSON.stringify([...files.keys()].filter(isSong).sort().map(n => ({ name: n, uri: n }))),
     readFile: uri => (files.has(uri) ? text(files.get(uri)) : ''),
     sibling: (songUri, name) => (files.has(name) ? name : ''),
@@ -124,18 +127,18 @@
 
     // the list's texts and buttons for the web version
     const pick = document.getElementById('pickFolder');
-    pick.textContent = 'Import…';
+    pick.textContent = t('Import…');
     const rm = document.createElement('button');
     rm.id = 'removeBtn';
     rm.className = 'btn';
-    rm.textContent = 'Remove…';
+    rm.textContent = t('Remove…');
     rm.onclick = toggleRemove;
     pick.after(rm);
     const hint = document.createElement('div');
     hint.id = 'removeHint';
     hint.className = 'hint';
     hint.hidden = true;
-    hint.textContent = 'Tap a song to remove it from this device. Tap Remove… again when done.';
+    hint.textContent = t('Tap a song to remove it from this device. Tap Remove… again when done.');
     document.getElementById('songs').before(hint);
     document.getElementById('songs').addEventListener('click', e => {
       if (!removing) return;
@@ -146,10 +149,7 @@
       const n = [...files.keys()].filter(isSong).find(k => k.replace(/\.(musicxml|xml)$/i, '') === li.textContent);
       if (n) removeSong(n);
     }, true);
-    document.getElementById('emptyHelp').innerHTML =
-      'No songs yet. Tap <b>Import…</b> and choose your <b>.musicxml</b> files (from Files, iCloud Drive, ' +
-      'Google Drive, a download…). For play-along, also choose the song\'s <b>.band.ogg</b>, ' +
-      '<b>.drums.ogg</b> and <b>.audio.json</b>. Songs stay on this device and work offline.';
+    document.getElementById('emptyHelp').innerHTML = t(WEB_HELP);
 
     for (const src of ['app.js', 'editor.js']) {           // in order, as on the phone
       await new Promise(ok => {

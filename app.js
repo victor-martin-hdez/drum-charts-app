@@ -48,7 +48,7 @@ function showList() {
   $('#playerView').hidden = true;
   $('#listView').hidden = false;
   const folder = native ? native.getFolderName() : 'demo';
-  $('#folderName').textContent = folder ? 'Folder: ' + folder : 'No folder chosen yet.';
+  $('#folderName').textContent = folder ? t('Folder: {name}', { name: folder }) : t('No folder chosen yet.');
   const songs = folder ? listSongs() : [];
   for (const b of builtinSongs()) if (!songs.some(s => s.name === b.name)) songs.push(b);
   if (typeof appSongs === 'function') songs.unshift(...appSongs());     // songs made in the app first
@@ -241,10 +241,10 @@ function loadRec(s) {
   if (!j) return '';
   const info = JSON.parse(native.readFile(j) || '{}');
   if (!info.bars || info.bars.length !== song.measures.length + 1) {
-    return 'The recording does not match this chart any more: run addaudio.py again.';
+    return t('The recording does not match this chart any more: run addaudio.py again.');
   }
   const urls = ['band', 'drums'].map(k => { const u = native.sibling(s.uri, `${base}.${k}.ogg`); return u && readBlob(u, 'audio/ogg'); });
-  if (!urls[0] || !urls[1]) return 'Recording files missing: copy the .band.ogg and .drums.ogg too.';
+  if (!urls[0] || !urls[1]) return t('Recording files missing: copy the .band.ogg and .drums.ogg too.');
   const mk = url => { const a = new Audio(url); a.preload = 'auto'; a.preservesPitch = true; return a; };
   rec = { bars: info.bars, band: mk(urls[0]), drums: mk(urls[1]) };
   return '';
@@ -353,7 +353,7 @@ async function openSong(s) {
     showPosition(playFrom);
     buildSections();
   } catch (e) {
-    alert('Could not open this file:\n' + e.message);
+    alert(t('Could not open this file:') + '\n' + e.message);
     showList();
   } finally {
     $('#loading').hidden = true;
@@ -366,7 +366,7 @@ const isWritten = () => view === 'written' && !!written;
 
 async function loadView() {
   $('#viewBtn').hidden = !written;
-  $('#viewBtn').textContent = isWritten() ? 'Written' : 'Full';
+  $('#viewBtn').textContent = isWritten() ? t('Written') : t('Full');
   await osmd.load(isWritten() ? written.xml : songXml);
   render();
 }
@@ -616,7 +616,7 @@ function buildSections() {
     b.onclick = () => setLoop(from === null ? null : { from, to });
     box.appendChild(b);
   };
-  add('Whole song', null, null);
+  add(t('Whole song'), null, null);
   const starts = song.measures.map((m, i) => m.label ? i : -1).filter(i => i >= 0);
   starts.forEach((s, k) => {
     const to = k + 1 < starts.length ? starts[k + 1] - 1 : song.measures.length - 1;
@@ -652,7 +652,7 @@ function drawLoop() {
   $('#clearLoop').hidden = !loop;
   const n = loop ? loop.to - loop.from + 1 : 0;
   $('#loopInfo').textContent = !loop ? ''
-    : `Loop: bars ${pageBar(loop.from) + 1}–${pageBar(loop.to) + 1}` + (isWritten() ? ` (${n} played)` : '');
+    : t('Loop: bars {from}–{to}', { from: pageBar(loop.from) + 1, to: pageBar(loop.to) + 1 }) + (isWritten() ? ' ' + t('({n} played)', { n }) : '');
   if (!loop) return;
   const shown = new Set();
   for (let i = loop.from; i <= loop.to; i++) {
@@ -684,7 +684,7 @@ $('#setLoop').onclick = () => {
   stop();
   selecting = 'start';
   $('#setLoop').classList.add('on');
-  showHint('Tap the FIRST bar of the loop');
+  showHint(t('Tap the FIRST bar of the loop'));
 };
 
 $('#score').addEventListener('click', ev => {
@@ -696,7 +696,7 @@ $('#score').addEventListener('click', ev => {
     selecting = 'end';
     loop = { from: i, to: i };
     drawLoop();
-    showHint('Now tap the LAST bar of the loop');
+    showHint(t('Now tap the LAST bar of the loop'));
   } else if (selecting === 'end') {
     let i = playedBar(d, selStart);
     // a "% 7" bar stands for 7 played bars: the loop ends after the last of them
@@ -758,7 +758,7 @@ function acceptGoto() {
   if (!v) { closeGoto(); return; }
   const n = parseInt(v, 10);
   if (!(n >= 1 && n <= boxes.length) || !boxes[n - 1]) {
-    showHint('Compass not found');
+    showHint(t('Compass not found'));
     clearTimeout(gotoHintTimer);
     gotoHintTimer = setTimeout(() => showHint(''), 2000);
     el.select();
@@ -945,7 +945,7 @@ async function play() {
   showPosition(playFrom);
   paintNotes();
   raf = requestAnimationFrame(frame);
-  $('#play').textContent = '❚❚ Pause';
+  $('#play').textContent = t('❚❚ Pause');
   setFocus(true);
 }
 
@@ -972,7 +972,7 @@ function stop() {
     playFrom = m.start;
     showPosition(playFrom);         // cursor and line back to where Play will start
   }
-  $('#play').textContent = '▶ Play';
+  $('#play').textContent = t('▶ Play');
   guides(-1);
   paintNotes();
   setFocus(false);
