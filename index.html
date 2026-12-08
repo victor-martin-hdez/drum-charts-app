@@ -22,7 +22,8 @@
     <button id="newSong" class="btn">+ New</button>
     <button id="pickFolder" class="btn">Folder…</button>
   </header>
-  <p id="folderName" class="muted pad"></p>
+  <div class="folder-row"><p id="folderName" class="muted pad"></p>
+    <button id="importZip" class="btn small" hidden>Import…</button></div>
   <ul id="songs"></ul>
   <div id="emptyHelp" class="pad muted" hidden>
     <p>No songs yet.</p>
@@ -130,6 +131,7 @@
 <script src="locales/de.js"></script>
 <script>startLanguages();</script>
 <script src="shim.js"></script>
+
 
 </body>
 </html>

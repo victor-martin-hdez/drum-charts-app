@@ -56,10 +56,14 @@ function showList() {
   ul.innerHTML = '';
   songs.forEach(s => {
     const li = document.createElement('li');
-    li.textContent = s.label || s.name.replace(/\.(musicxml|xml)$/i, '');
+    const name = document.createElement('span');
+    name.className = 'name';
+    name.textContent = s.label || s.name.replace(/\.(musicxml|xml)$/i, '');
+    li.appendChild(name);
     li.onclick = () => openSong(s);
     ul.appendChild(li);
   });
+  if (typeof addSongButtons === 'function') addSongButtons(songs);   // ⋯: Export, Delete (songfiles.js)
   $('#emptyHelp').hidden = songs.length > 0;
 }
 

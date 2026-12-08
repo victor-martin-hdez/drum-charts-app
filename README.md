@@ -24,12 +24,13 @@ real recording. It works offline once installed. No account, no ads; your songs 
 The app plays **MusicXML** files (`.musicxml`), for example the ones made by the drumchart tools.
 1. Put the files somewhere the device can see them: Files / iCloud Drive, Google Drive, a download, or
    save them from WhatsApp or email to **Files** first.
-2. In the app, tap **Import…** and choose one or more `.musicxml` files.
-3. For **play-along** with a recording, import the song's `.mix.ogg` and `.audio.json` files too
+2. In the app, tap **Import…** and choose the song's `.zip` (made with **⋯ → Export** in Drum Charts:
+   it holds the score and, if there is one, the recording), or one or more `.musicxml` files.
+3. For **play-along** from loose files, import the song's `.mix.ogg` and `.audio.json` files too
    (same name as the `.musicxml`; older songs have `.band.ogg` and `.drums.ogg` instead).
 
-Songs are kept inside the app on that device. **Remove…** then tapping a song deletes it.
-Importing a file with the same name replaces it.
+Songs are kept inside the app on that device. The **⋯** button next to a song offers **Export (.zip)**,
+to send it to someone, and **Delete**. Importing a song you already have asks before replacing it.
 
 ## Use it
 
