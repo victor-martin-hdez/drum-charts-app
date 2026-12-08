@@ -77,10 +77,20 @@ body.focus .focus-pause { display: block; position: fixed; right: 16px; bottom: 
   font-size: 22px; box-shadow: 0 2px 8px rgba(0, 0, 0, .25); z-index: 5; }
 #marks { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }
 
-/* play-along mixer: three short sliders; dimmed when the recording is off */
-.mix-sliders { flex: 1; min-width: 0; display: flex; gap: 8px; font-size: 13px; }
-.mix-sliders label { flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px; }
-.mix-sliders input { flex: 1; min-width: 30px; width: 0; accent-color: var(--accent); }
+/* play-along mixer: one full-width slider per line, with a big handle; dimmed when the recording is off */
+.mix-sliders { flex: 1 1 100%; display: grid; grid-template-columns: auto 1fr; align-items: center;
+  column-gap: 12px; font-size: 15px; }
+.mix-sliders label { display: contents; }
+.mix-sliders input { -webkit-appearance: none; appearance: none; width: 100%; height: 38px; margin: 0;
+  background: transparent; touch-action: none; }
+.mix-sliders input::-webkit-slider-runnable-track { height: 8px; border-radius: 4px;
+  background: linear-gradient(to right, var(--accent) var(--v, 100%), var(--line) var(--v, 100%)); }
+.mix-sliders input::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; margin-top: -10px;
+  border-radius: 50%; background: var(--accent); border: 3px solid #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .35); }
+.mix-sliders input::-moz-range-track { height: 8px; border-radius: 4px; background: var(--line); }
+.mix-sliders input::-moz-range-progress { height: 8px; border-radius: 4px; background: var(--accent); }
+.mix-sliders input::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; background: var(--accent);
+  border: 3px solid #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .35); }
 .mix-sliders.off { opacity: .4; pointer-events: none; }
 
 /* PDF: the score as shown (view and size), cut into A4 pages between systems */

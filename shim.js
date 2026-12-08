@@ -10,8 +10,8 @@
   const isText = n => /\.(musicxml|xml|json)$/i.test(n);
   const isSong = n => /\.(musicxml|xml)$/i.test(n);
   const WEB_HELP = 'No songs yet. Tap <b>Import…</b> and choose your <b>.musicxml</b> files (from Files, iCloud Drive, ' +
-    'Google Drive, a download…). For play-along, also choose the song\'s <b>.band.ogg</b>, ' +
-    '<b>.drums.ogg</b> and <b>.audio.json</b>. Songs stay on this device and work offline.';
+    'Google Drive, a download…). For play-along, also choose the song\'s <b>.mix.ogg</b>' +
+    ' and <b>.audio.json</b>. Songs stay on this device and work offline.';
   const wanted = n => /\.(musicxml|xml|json|ogg)$/i.test(n);
 
   function openDb() {
@@ -69,7 +69,7 @@
         added++;
       }
       if (window.onFolderPicked) window.onFolderPicked();
-      if (skipped && !added) alert(t('Choose .musicxml files (and, for play-along, their .band.ogg, .drums.ogg and .audio.json).'));
+      if (skipped && !added) alert(t('Choose .musicxml files (and, for play-along, their .mix.ogg and .audio.json).'));
     };
     input.click();
   }
@@ -83,7 +83,7 @@
   async function removeSong(name) {
     const base = name.replace(/\.(musicxml|xml)$/i, '');
     if (!confirm(t('Remove "{name}" from this device?', { name: base }))) return;
-    for (const n of [name, base + '.audio.json', base + '.band.ogg', base + '.drums.ogg']) {
+    for (const n of [name, base + '.audio.json', base + '.mix.ogg', base + '.band.ogg', base + '.drums.ogg']) {
       if (files.has(n)) { files.delete(n); await del(n); }
     }
     if (window.onFolderPicked) window.onFolderPicked();

@@ -210,6 +210,9 @@ function metroTicks(a, b, fn) {
 // ---------------------------------------------------------------- recording (play-along)
 
 // rec: { bars: start time in the recording of every played bar + the end, band, drums: <audio> }
+// With <song>.mix.ogg (four channels: band left/right, drums left/right) one player plays both, so
+// they cannot drift apart: rec.band and rec.drums are then the same <audio>, rec.single is true and
+// Web Audio splits it (recGraph); otherwise <song>.band.ogg and <song>.drums.ogg play side by side.
 let rec = null, useRec = true, mix = { band: 1, drums: 1, chart: 0 }, recScheduled = 0, recTimer = 0;
 const usingRec = () => !!(rec && useRec);
 
@@ -228,7 +231,8 @@ function readBlob(uri, type) {
 
 function closeRec() {
   if (!rec) return;
-  for (const a of [rec.band, rec.drums]) { a.pause(); URL.revokeObjectURL(a.src); a.removeAttribute('src'); }
+  if (rec.node) rec.node.disconnect();
+  for (const a of new Set([rec.band, rec.drums])) { a.pause(); URL.revokeObjectURL(a.src); a.removeAttribute('src'); }
   rec = null;
 }
 
@@ -243,11 +247,42 @@ function loadRec(s) {
   if (!info.bars || info.bars.length !== song.measures.length + 1) {
     return t('The recording does not match this chart any more: run addaudio.py again.');
   }
-  const urls = ['band', 'drums'].map(k => { const u = native.sibling(s.uri, `${base}.${k}.ogg`); return u && readBlob(u, 'audio/ogg'); });
-  if (!urls[0] || !urls[1]) return t('Recording files missing: copy the .band.ogg and .drums.ogg too.');
   const mk = url => { const a = new Audio(url); a.preload = 'auto'; a.preservesPitch = true; return a; };
+  const mixUri = native.sibling(s.uri, `${base}.mix.ogg`);
+  if (mixUri) {
+    const one = mk(readBlob(mixUri, 'audio/ogg'));
+    rec = { bars: info.bars, band: one, drums: one, single: true, node: null, gain: null };
+    return '';
+  }
+  const urls = ['band', 'drums'].map(k => { const u = native.sibling(s.uri, `${base}.${k}.ogg`); return u && readBlob(u, 'audio/ogg'); });
+  if (!urls[0] || !urls[1]) return t('Recording files missing: copy the .mix.ogg too.');
   rec = { bars: info.bars, band: mk(urls[0]), drums: mk(urls[1]) };
   return '';
+}
+
+// The four-channel player through Web Audio: channels 1-2 (band) and 3-4 (drums) get a volume each.
+// Needs the AudioContext, so it is built at the first Play; an <audio> can be connected only once.
+function recGraph() {
+  if (!rec || !rec.single || rec.node || !ac) return;
+  const src = ac.createMediaElementSource(rec.band), split = ac.createChannelSplitter(4);
+  src.connect(split);
+  rec.gain = {};
+  ['band', 'drums'].forEach((k, n) => {
+    const merge = ac.createChannelMerger(2), g = ac.createGain();
+    split.connect(merge, 2 * n, 0);
+    split.connect(merge, 2 * n + 1, 1);
+    merge.connect(g).connect(ac.destination);
+    rec.gain[k] = g;
+  });
+  rec.node = src;
+}
+
+// The recording time being heard now. Through Web Audio the sound comes out a while after the
+// player has passed it (about 0.25 s on a phone), so the cursor goes by what is heard.
+function recHeard() {
+  const b = rec.band;
+  if (!rec.single || !ac) return b.currentTime;
+  return b.currentTime - Math.max(0, ac.currentTime - audioNow()) * b.playbackRate;
 }
 
 // song position (quarters) ↔ time in the recording (seconds)
@@ -267,15 +302,24 @@ function recToPos(r) {
 
 function applyMix() {
   if (!rec) return;
-  rec.band.volume = mix.band;
-  rec.drums.volume = mix.drums;
+  if (rec.single) {
+    if (rec.gain) { rec.gain.band.gain.value = mix.band; rec.gain.drums.gain.value = mix.drums; }
+    return;
+  }
+  // never exactly 0: a phone may stop feeding a silent player, which then falls behind the other
+  rec.band.volume = Math.max(mix.band, 0.001);
+  rec.drums.volume = Math.max(mix.drums, 0.001);
 }
 
 function showMixer() {
   $('#mixRow').hidden = !rec;
   if (!rec) return;
   $('#useRec').checked = useRec;
-  for (const k of ['band', 'drums', 'chart']) $('#mix_' + k).value = Math.round(mix[k] * 100);
+  for (const k of ['band', 'drums', 'chart']) {
+    const el = $('#mix_' + k);
+    el.value = Math.round(mix[k] * 100);
+    el.style.setProperty('--v', el.value + '%');      // the coloured part of the track
+  }
   $('#mixSliders').classList.toggle('off', !useRec);
   applyMix();
 }
@@ -391,17 +435,29 @@ function showPosition(p) {
 function drawPlayhead(t) {
   const line = $('#playhead');
   const i = cursorIdx, a = stopAt[i];
-  if (!a || !boxes[a.bar]) { line.hidden = true; return; }
-  const box = boxes[a.bar];
+  if (!a) { line.hidden = true; return; }
   const pageMeasures = isWritten() ? written.measures : song.measures;
-  const m = pageMeasures[a.bar];
-  const b = stopAt[i + 1];
-  let x1, t1;
-  if (b && b.bar === a.bar) { x1 = b.x; t1 = stops[i + 1]; }
-  else { x1 = box.x + box.w; t1 = m ? m.start + m.len : stops[i] + 1; }
-  const f = t1 > stops[i] ? Math.max(0, Math.min(1, (t - stops[i]) / (t1 - stops[i]))) : 0;
+  // a multi-bar rest ("17") is drawn as one box, on its first bar; the bars after it have none.
+  // The line crosses that box evenly over all its bars.
+  let k = a.bar;
+  while (k > 0 && !boxes[k]) k--;
+  let e = k + 1;
+  while (e < pageMeasures.length && boxes[e] === null) e++;
+  const box = boxes[k];
+  if (!box) { line.hidden = true; return; }
+  let x0, x1, t0, t1;
+  if (e - k > 1 && pageMeasures[k] && pageMeasures[e - 1]) {
+    x0 = box.x + 0.08 * box.w; x1 = box.x + box.w;
+    t0 = pageMeasures[k].start; t1 = pageMeasures[e - 1].start + pageMeasures[e - 1].len;
+  } else {
+    const m = pageMeasures[a.bar], b = stopAt[i + 1];
+    x0 = a.x; t0 = stops[i];
+    if (b && b.bar === a.bar) { x1 = b.x; t1 = stops[i + 1]; }
+    else { x1 = box.x + box.w; t1 = m ? m.start + m.len : stops[i] + 1; }
+  }
+  const f = t1 > t0 ? Math.max(0, Math.min(1, (t - t0) / (t1 - t0))) : 0;
   const u = 10 * osmd.zoom;
-  const x = a.x + f * (x1 - a.x), y = box.y + 1.5 * u;
+  const x = x0 + f * (x1 - x0), y = box.y + 1.5 * u;
   Object.assign(line.style, { transform: `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px)`, height: 7 * u + 'px' });
   line.hidden = false;
 }
@@ -860,15 +916,45 @@ function schedule() {
   }
 }
 
+// The drums follow the band. The two players drift apart a little, and on a phone their clocks
+// only move in steps of tens of ms, so the gap is averaged and the drums are nudged back by
+// playing them 2% faster or slower. Jumping the drums (a seek) is heard as a glitch and lands
+// late on a phone, so it is kept for a big gap only (a stall).
+const drift = { avg: 0, n: 0, until: 0 };
+function resetDrift(wait) {
+  drift.avg = 0; drift.n = 0; drift.until = performance.now() + wait;
+  if (rec) rec.drums.playbackRate = rec.band.playbackRate;
+}
+function keepTogether() {
+  const b = rec.band, d = rec.drums;
+  if (b === d || b.paused || b.seeking || d.seeking || performance.now() < drift.until) return;
+  const gap = d.currentTime - b.currentTime;
+  if (Math.abs(gap) > 0.3) {
+    d.currentTime = b.currentTime;
+    resetDrift(1000);
+    return;
+  }
+  drift.avg += (gap - drift.avg) * 0.03;
+  if (++drift.n < 30) return;
+  let f;
+  if (drift.avg > 0.03) f = 0.98;                     // drums ahead: slow them down
+  else if (drift.avg < -0.03) f = 1.02;               // drums behind: speed them up
+  else if (Math.abs(drift.avg) < 0.01) f = 1;         // together again
+  else return;                                        // in between: keep the current nudge
+  const want = b.playbackRate * f;
+  if (d.playbackRate !== want) d.playbackRate = want;
+}
+
 // Keeps the two tracks together, jumps back at the end of the loop, stops at the end of the song.
 // Called by the scheduler and every frame; false once it has stopped.
 function recWrap() {
   const b = rec.band, d = rec.drums;
-  if (Math.abs(d.currentTime - b.currentTime) > 0.06) d.currentTime = b.currentTime;
+  keepTogether();
   const [la, lb] = loopRange();
   if (loop && b.currentTime >= posToRec(lb)) {
     const r = posToRec(la);
     b.currentTime = d.currentTime = r;
+    resetDrift(500);
     recScheduled = r;
     rec.clicks = [];
   } else if (!loop && (b.ended || b.currentTime >= rec.bars[rec.bars.length - 1] + 1.5)) {
@@ -904,7 +990,7 @@ function audioNow() {
 function frameRec() {
   if (!recWrap()) return;
   const b = rec.band;
-  const p = recToPos(smoothClock(b.currentTime, b.playbackRate));
+  const p = recToPos(smoothClock(recHeard(), b.playbackRate));
   if (p !== null) { showPosition(Math.min(p, song.end - 1e-6)); guides(measureAt(Math.min(p, song.end - 1e-6))); }
   raf = requestAnimationFrame(frame);
 }
@@ -932,9 +1018,11 @@ async function play() {
     const beats = m.beatType === 8 && m.beats % 3 === 0 ? m.beats / 3 : m.beats;
     rec.clicks = countIn ? Array.from({ length: beats }, (_, k) => r0 - lead + k * barLen / beats).filter(c => c >= 0) : [];
     for (const a of [rec.band, rec.drums]) { a.playbackRate = speed; a.currentTime = r0 - lead; }
+    resetDrift(300);
     recScheduled = r0 - lead;
+    recGraph();
     applyMix();
-    await Promise.all([rec.band.play(), rec.drums.play()]);
+    await Promise.all([...new Set([rec.band, rec.drums])].map(a => a.play()));
     recTimer = setInterval(scheduleRec, 25);
   } else {
     startTime = ac.currentTime + 0.1;
@@ -953,7 +1041,7 @@ function stop() {
   if (!playing) return;
   let p = ac ? songPos((ac.currentTime - startTime) / spq()) : null;
   if (usingRec()) {
-    p = recToPos(rec.band.currentTime);
+    p = recToPos(recHeard());
     if (p === null || p >= song.end) p = playFrom;
     rec.band.pause(); rec.drums.pause();
   }
@@ -1048,7 +1136,11 @@ $('#useRec').onchange = e => {
   if (was) play();
 };
 for (const k of ['band', 'drums', 'chart']) {
-  $('#mix_' + k).oninput = e => { mix[k] = e.target.value / 100; applyMix(); saveSong(); };
+  $('#mix_' + k).oninput = e => {
+    mix[k] = e.target.value / 100;
+    e.target.style.setProperty('--v', e.target.value + '%');
+    applyMix(); saveSong();
+  };
 }
 
 // − / +: the score is scaled at once, and drawn again at the new size when the taps stop

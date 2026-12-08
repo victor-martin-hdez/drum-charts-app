@@ -25,8 +25,8 @@ The app plays **MusicXML** files (`.musicxml`), for example the ones made by the
 1. Put the files somewhere the device can see them: Files / iCloud Drive, Google Drive, a download, or
    save them from WhatsApp or email to **Files** first.
 2. In the app, tap **Import…** and choose one or more `.musicxml` files.
-3. For **play-along** with a recording, import the song's `.band.ogg`, `.drums.ogg` and `.audio.json`
-   files too (same name as the `.musicxml`).
+3. For **play-along** with a recording, import the song's `.mix.ogg` and `.audio.json` files too
+   (same name as the `.musicxml`; older songs have `.band.ogg` and `.drums.ogg` instead).
 
 Songs are kept inside the app on that device. **Remove…** then tapping a song deletes it.
 Importing a file with the same name replaces it.
